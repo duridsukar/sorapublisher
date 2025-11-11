@@ -1,0 +1,123 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  videos        Video[]
+  platforms     ConnectedPlatform[]
+}
+
+model Video {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  originalUrl       String
+  title             String?
+  description       String?
+
+  // Processing stages
+  status            VideoStatus @default(DOWNLOADING)
+  downloadedPath    String?
+  processedPath     String?
+  thumbnailPath     String?
+
+  // AI-generated content
+  aiCaption         String?
+  aiHashtags        String[]
+
+  // Video metadata
+  duration          Float?
+  width             Int?
+  height            Int?
+  fileSize          Int?
+
+  // Publishing
+  publishedTo       Publication[]
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+enum VideoStatus {
+  DOWNLOADING
+  PROCESSING
+  REMOVING_WATERMARK
+  GENERATING_CAPTIONS
+  FORMATTING
+  READY
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
+
+model ConnectedPlatform {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  platform      Platform
+  accessToken   String
+  refreshToken  String?
+  expiresAt     DateTime?
+  platformUserId String
+  platformUsername String?
+
+  isActive      Boolean   @default(true)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, platform])
+  @@index([userId])
+}
+
+enum Platform {
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+  FACEBOOK
+  TWITTER
+}
+
+model Publication {
+  id            String    @id @default(cuid())
+  videoId       String
+  video         Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  platform      Platform
+  platformPostId String?
+  platformUrl   String?
+
+  status        PublicationStatus @default(PENDING)
+  error         String?
+
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([videoId])
+  @@index([platform])
+}
+
+enum PublicationStatus {
+  PENDING
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
